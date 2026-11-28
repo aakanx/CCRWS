@@ -425,102 +425,6 @@ employer$emp_strategy |>
 ### 1
 
 ```{r}
-#| label: emp-sal
-
-employer$emp_sal |>
-  ggplot_1() +
-  scale_x_discrete(labels = choices$emp_sal) +
-  labs(
-    title = get_question("emp_sal") |>
-      str_replace(": ", ":\n")
-  )
-```
-
-{{< pagebreak >}}
-
-### 2
-
-```{r}
-#| label: emp-qual
-
-employer$emp_qual |>
-  ggplot_1() +
-  scale_x_discrete(labels = choices$emp_qual) +
-  labs(
-    title = get_question("emp_qual") |>
-      str_replace(": ", ":\n") |>
-      str_remove(" or ")
-  )
-```
-
-### 3
-
-```{r}
-#| label: emp-contr
-
-employer$emp_contr |>
-  ggplot_1() +
-  scale_x_discrete(labels = choices$emp_contr) +
-  labs(
-    title = get_question("emp_contr") |>
-      str_replace(": ", ":\n") |>
-      str_replace("roles", "roles\\.")
-  )
-```
-
-### 4
-
-```{r}
-#| label: emp-geo
-
-employer$emp_geo |>
-  ggplot_1() +
-  scale_x_discrete(labels = choices$emp_geo) +
-  labs(
-    title = get_question("emp_geo") |>
-      str_replace(": ", ":\n")
-  )
-```
-
-### 5
-
-```{r}
-#| label: emp-pipe
-
-employer$emp_pipe |>
-  ggplot_1() +
-  scale_x_discrete(labels = choices$emp_pipe) +
-  labs(
-    title = get_question("emp_pipe") |>
-      str_replace(": ", ":\n") |>
-      str_replace_all("\"", "")
-  )
-```
-
-### 6
-
-```{r}
-#| label: emp-reput
-
-employer$emp_reput |>
-  mutate(
-    emp_reput = emp_reput |>
-      fct_expand("4", after = 3)
-  ) |>
-  ggplot_1(drop_empty = FALSE) +
-  scale_x_discrete(
-    drop = FALSE,
-    labels = choices$emp_reput
-  ) +
-  labs(
-    title = get_question("emp_reput") |>
-      str_replace(": ", ":\n")
-  )
-```
-
-### 7
-
-```{r}
 #| label: barriers
 
 employer_1 |>
@@ -557,6 +461,102 @@ employer_1 |>
     legend.key.size = unit(1, "lines"),
     plot.title = element_text(hjust = 0.5),
     plot.subtitle = element_text(hjust = 0.5)
+  )
+```
+
+### 2
+
+```{r}
+#| label: emp-sal
+
+employer$emp_sal |>
+  ggplot_1() +
+  scale_x_discrete(labels = choices$emp_sal) +
+  labs(
+    title = get_question("emp_sal") |>
+      str_replace(": ", ":\n")
+  )
+```
+
+{{< pagebreak >}}
+
+### 3
+
+```{r}
+#| label: emp-qual
+
+employer$emp_qual |>
+  ggplot_1() +
+  scale_x_discrete(labels = choices$emp_qual) +
+  labs(
+    title = get_question("emp_qual") |>
+      str_replace(": ", ":\n") |>
+      str_remove(" or ")
+  )
+```
+
+### 4
+
+```{r}
+#| label: emp-contr
+
+employer$emp_contr |>
+  ggplot_1() +
+  scale_x_discrete(labels = choices$emp_contr) +
+  labs(
+    title = get_question("emp_contr") |>
+      str_replace(": ", ":\n") |>
+      str_replace("roles", "roles\\.")
+  )
+```
+
+### 5
+
+```{r}
+#| label: emp-geo
+
+employer$emp_geo |>
+  ggplot_1() +
+  scale_x_discrete(labels = choices$emp_geo) +
+  labs(
+    title = get_question("emp_geo") |>
+      str_replace(": ", ":\n")
+  )
+```
+
+### 6
+
+```{r}
+#| label: emp-pipe
+
+employer$emp_pipe |>
+  ggplot_1() +
+  scale_x_discrete(labels = choices$emp_pipe) +
+  labs(
+    title = get_question("emp_pipe") |>
+      str_replace(": ", ":\n") |>
+      str_replace_all("\"", "")
+  )
+```
+
+### 7
+
+```{r}
+#| label: emp-reput
+
+employer$emp_reput |>
+  mutate(
+    emp_reput = emp_reput |>
+      fct_expand("4", after = 3)
+  ) |>
+  ggplot_1(drop_empty = FALSE) +
+  scale_x_discrete(
+    drop = FALSE,
+    labels = choices$emp_reput
+  ) +
+  labs(
+    title = get_question("emp_reput") |>
+      str_replace(": ", ":\n")
   )
 ```
 :::
