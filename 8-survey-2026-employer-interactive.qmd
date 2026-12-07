@@ -3,11 +3,16 @@ include-in-header: header.html
 output-file: ".Survey-2026-Employer-Interactive"
 ---
 
+```{ojs}
+//| include: false
+md`You are using viewcats!`
+```
+
 ```{r library}
 #| include: false
 
 library(tidyverse)
-source("write-ojs.R")
+library(viewcats)
 ```
 
 ```{r dict}
@@ -16,7 +21,7 @@ source("write-ojs.R")
 dict <- read_csv(".data/dictionary-2026-09-04.csv") |>
   janitor::clean_names() |> 
   select(
-    field_name = variable_field_name,
+    field = variable_field_name,
     form_name,
     field_type,
     field_label,
@@ -25,51 +30,22 @@ dict <- read_csv(".data/dictionary-2026-09-04.csv") |>
   filter(
     form_name == "national_workforce_employer_survey",
     field_type %in% c("radio", "yesno", "dropdown", "checkbox") |
-    field_name %in% c(
-      "emp_active_trial", 
-      "emp_applic", 
-      "emp_role_host",
-      "emp_perm_role",
-      "emp_vacant_post"
-    )
+      field %in% c(
+        "emp_active_trial", 
+        "emp_applic", 
+        "emp_role_host",
+        "emp_perm_role",
+        "emp_vacant_post"
+      )
   ) |>
   mutate(choices = choices |> replace_when(
     field_type == "yesno" ~ "0, No | 1, Yes",
-    field_name == "emp_active_trial" ~ "1, 1-10 | 2, 11-50 | 3, 51-200 | 4, > 200",
-    field_name == "emp_applic" ~ "1, 0-10 | 2, 11-50 | 3, > 50",
-    field_name == "emp_role_host" ~ "1, 1-10 | 2, 11-100 | 3, 101-1000 | 4, > 1000",
-    field_name == "emp_perm_role" ~ "1, 0 | 2, 1-10 | 3, 11-100 | 4, > 100",
-    field_name == "emp_vacant_post" ~ "1, No | 2, Yes"
+    field == "emp_active_trial" ~ "1, 1-10 | 2, 11-50 | 3, 51-200 | 4, > 200",
+    field == "emp_applic" ~ "1, 0-10 | 2, 11-50 | 3, > 50",
+    field == "emp_role_host" ~ "1, 1-10 | 2, 11-100 | 3, 101-1000 | 4, > 1000",
+    field == "emp_perm_role" ~ "1, 0 | 2, 1-10 | 3, 11-100 | 4, > 100",
+    field == "emp_vacant_post" ~ "1, No | 2, Yes"
   ))
-
-columns_single_select <- dict |>
-  filter_out(field_type == "checkbox") |> 
-  pull(field_name)
-
-columns_multi_select <- dict |>
-  filter(field_type == "checkbox") |> 
-  pull(field_name)
-```
-
-```{r choices}
-#| include: false
-
-get_choices_as_tibble <- function(column) {
-  matrix <- dict |> 
-    filter(field_name == column) |>
-    pull(choices) |>
-    str_split_1(" \\| ") |>
-    str_split_fixed(", ", n = 2)
-  tibble(
-    !!column := matrix[ ,1] |> as.numeric(),
-    category = matrix[ ,2]
-  )
-}
-
-choices <- dict |>
-  pull(field_name) |>
-  set_names() |>
-  map(get_choices_as_tibble)
 ```
 
 ```{r data-import}
@@ -191,403 +167,108 @@ data <- data |> mutate(
 )
 ```
 
-```{r data-from-R}
+```{r pass-to-ojs}
 #| include: false
 
-ojs_define(
-  dict_from_r = dict,
-  columns_single_select_from_r = columns_single_select,
-  columns_multi_select_from_r = columns_multi_select,
-  choices_from_r = choices,
-  data_from_r = data
-)
+pass_to_ojs(dict, data, clean_dict = FALSE)
 ```
 
-```{ojs data-to-OJS}
-
-dict = aq.table(dict_from_r)
-columns_single_select = columns_single_select_from_r
-columns_multi_select = [].concat(columns_multi_select_from_r)
-choices = Object.fromEntries(
-  Object.entries(choices_from_r).map(([k, v]) => [k, aq.table(v)])
-)
-data = aq.table(data_from_r)
-```
-
-```{ojs get-question}
-
-function get_question(column) {
-  return dict
-    .filter(aq.escape(d => d.field_name === column))
-    .array("field_label")[0]
-}
-```
-
-```{ojs pivot-longer}
-
-function pivot_longer_1(data, column) {
-  return data
-    .select("record_id", aq.startswith(column + "___"))
-    .fold(aq.not("record_id"))
-    // .select(aq.startswith(column))
-    // .fold(aq.all())
-    .derive({ key: aq.escape(d => aq.op.replace(d.key, column + "___", "")) })
-    .filter(d => d.value === 1)
-    .rename({ key: column })
-    .derive({ [column]: aq.escape(d => aq.op.parse_int(d[column], 10)) })
-}
-```
-
-```{ojs make-objects}
-
-function make_objects_1(data, column) {
-  return data
-    .select(column)
-    .filter(aq.escape(d => d[column] !== null))
-    .groupby(column)
-    .count()
-    .derive({ "pct": d => aq.op.round(d.count / aq.op.sum(d.count) * 100) })
-    .join_left(choices[column], column)
-    .relocate("category", { before: "count" })
-    .orderby(column)
-    .objects()
-}
-
-function make_objects_2(data, column) {
-  const data_reshaped = pivot_longer_1(data, column)
-  const n = data_reshaped
-    .dedupe("record_id")
-    .numRows()
-  return data_reshaped
-    .select(column)
-    .filter(aq.escape(d => d[column] !== null))
-    .groupby(column)
-    .count()
-    .derive({ "pct": aq.escape(d => aq.op.round(d.count / n * 100)) })
-    .join_left(choices[column], column)
-    .relocate("category", { before: "count" })
-    .orderby(column)
-    .objects()
-}
-```
-
-```{ojs make-table}
-
-function make_table(make_objects, data, column) {
-  const table = html`<table class="row-border order-column"></table>`
-  new DataTable(table, {
-    data: make_objects(data, column),
-    columns: [
-      { data: column, title: column, width: "28%" },
-      { data: "category", title: "category" },
-      { data: "count", title: "count", width: "11%" },
-      { data: "pct", title: "%", width: "6%", orderable: false }
-    ],
-    order: [[2, "desc"]],
-    paging: false,
-    searching: false,
-    lengthChange: false,
-    info: false,
-    autoWidth: false,
-    language: { emptyTable: "No matching records found" }
-  })
-  return html`<div>${table}</div>`
-}
-```
-
-```{ojs make-input}
-
-function make_input_1(data, column) {
-  return Inputs.checkbox(
-    data
-      .filter(aq.escape(d => d[column] !== null))
-      .dedupe(column)
-      .orderby(column)
-      .array(column)
-  )
-}
-
-function make_input_2(data, column) {
-  return Inputs.checkbox(
-    pivot_longer_1(data, column)
-      .dedupe(column)
-      .orderby(column)
-      .array(column)
-  )
-}
-```
-
-```{r inputs}
+```{r get-ojs-framework}
 #| output: asis
 
-cat("```{ojs inputs}\n")
-cat("inputs = ({\n")
-dict |> 
-  str_glue_data("  {field_name}: input_{field_name}") |> 
-  cat(sep = ",\n")
-cat("})\n")
-cat("```\n")
-```
-
-```{ojs filtered-data}
-
-filtered_data = data.filter(aq.escape(d => 
-  columns_single_select.every(column => 
-    inputs[column].length === 0 || 
-    inputs[column].includes(d[column])
-  ) &&
-  columns_multi_select.every(column => 
-    inputs[column].length === 0 || 
-    inputs[column].some(n => d[column + "___" + n] === 1)
-  )
-))
-```
-
-```{r write-ojs}
-
-source("write-ojs.R")
-chunks <- c(
-  set_names(columns_single_select) |> 
-    map(\(x) write_ojs(1, x)),
-  set_names(columns_multi_select) |> 
-    map(\(x) write_ojs(2, x))
-)
+get_ojs_framework(dict)
 ```
 
 # Employer
 
 ## Characteristics
 
-::: panel-tabset
-### 1
-
 ```{r}
 #| output: asis
 
-chunks$emp_org_scale
+make_tables(
+  dict, 
+  c(
+    "emp_org_scale",
+    "emp_org_typ", 
+    "emp_org_prov", 
+    "emp_site", 
+    "emp_active_trial", 
+    "emp_role_host", 
+    "emp_perm_role", 
+    "emp_vacant_post", 
+    "emp_certif"
+  ),
+  headings = FALSE
+)
 ```
-
-### 2
-
-```{r}
-#| output: asis
-
-chunks$emp_org_typ
-```
-
-### 3
-
-```{r}
-#| output: asis
-
-chunks$emp_org_prov
-```
-
-### 4
-
-```{r}
-#| output: asis
-
-chunks$emp_site
-```
-
-### 5
-
-```{r}
-#| output: asis
-
-chunks$emp_active_trial
-```
-
-### 6
-
-```{r}
-#| output: asis
-
-chunks$emp_role_host
-```
-
-### 7
-
-```{r}
-#| output: asis
-
-chunks$emp_perm_role
-```
-
-### 8
-
-```{r}
-#| output: asis
-
-chunks$emp_vacant_post
-```
-
-### 9
-
-```{r}
-#| output: asis
-
-chunks$emp_certif
-```
-:::
 
 ## Trends
 
-::: panel-tabset
-### 1
-
 ```{r}
 #| output: asis
 
-chunks$emp_applic
+make_tables(
+  dict, 
+  c(
+    "emp_applic",
+    "emp_applic_trend",
+    "emp_post_fill",
+    "emp_indep"
+  ),
+  headings = FALSE
+)
 ```
-
-### 2
-
-```{r}
-#| output: asis
-
-chunks$emp_applic_trend
-```
-
-### 3
-
-```{r}
-#| output: asis
-
-chunks$emp_post_fill
-```
-
-### 4
-
-```{r}
-#| output: asis
-
-chunks$emp_indep
-```
-:::
 
 ## Turnover
 
-::: panel-tabset
-### 1
-
 ```{r}
 #| output: asis
 
-chunks$emp_turnover_rate
+make_tables(
+  dict, 
+  c(
+    "emp_turnover_rate",
+    "emp_resig",
+    "emp_termi"
+  ),
+  headings = FALSE
+)
 ```
-
-### 2
-
-```{r}
-#| output: asis
-
-chunks$emp_resig
-```
-
-### 3
-
-```{r}
-#| output: asis
-
-chunks$emp_termi
-```
-:::
 
 ## Perspectives
 
-::: panel-tabset
-### 1
-
 ```{r}
 #| output: asis
 
-chunks$emp_limit_trial
+make_tables(
+  dict, 
+  c(
+    "emp_limit_trial",
+    "emp_demand",
+    "emp_shortage",
+    "emp_missed_trial",
+    "emp_strategy"
+  ),
+  headings = FALSE
+)
 ```
-
-### 2
-
-```{r}
-#| output: asis
-
-chunks$emp_demand
-```
-
-### 3
-
-```{r}
-#| output: asis
-
-chunks$emp_shortage
-```
-
-### 4
-
-```{r}
-#| output: asis
-
-chunks$emp_missed_trial
-```
-
-### 5
-
-```{r}
-#| output: asis
-
-chunks$emp_strategy
-```
-:::
 
 ## Barriers to recruiting qualified staff
 
-::: panel-tabset
-### 1
-
 ```{r}
 #| output: asis
 
-chunks$emp_sal
+make_tables(
+  dict,
+  c(
+    "emp_sal",
+    "emp_qual",
+    "emp_contr",
+    "emp_geo",
+    "emp_pipe",
+    "emp_reput"
+  ),
+  headings = FALSE
+)
 ```
-
-### 2
-
-```{r}
-#| output: asis
-
-chunks$emp_qual
-```
-
-### 3
-
-```{r}
-#| output: asis
-
-chunks$emp_contr
-```
-
-### 4
-
-```{r}
-#| output: asis
-
-chunks$emp_geo
-```
-
-### 5
-
-```{r}
-#| output: asis
-
-chunks$emp_pipe
-```
-
-### 6
-
-```{r}
-#| output: asis
-
-chunks$emp_reput
-```
-:::
